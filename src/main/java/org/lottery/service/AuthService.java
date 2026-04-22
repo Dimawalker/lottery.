@@ -11,7 +11,9 @@ public class AuthService {
         this.userRepository = userRepository;
     }
 
-    // Проверка токена
+    /**
+     * Проверка токена и получение пользователя
+     */
     public User authenticate(String token) {
         if (token == null || token.isEmpty()) {
             return null;
@@ -19,7 +21,9 @@ public class AuthService {
         return userRepository.findByToken(token);
     }
 
-    // Поиск пользователя по email
+    /**
+     * Поиск пользователя по email
+     */
     public User findByEmail(String email) {
         if (email == null || email.isEmpty()) {
             return null;
@@ -27,18 +31,22 @@ public class AuthService {
         return userRepository.findByEmail(email);
     }
 
-    // Регистрация нового пользователя
+    /**
+     * Регистрация нового пользователя
+     */
     public User register(String email, String password, String token) {
         User user = new User();
         user.setEmail(email);
-        user.setPassword(password); // В реальном проекте нужно хэшировать!
+        user.setPassword(password); // TODO: добавить хэширование пароля
         user.setToken(token);
         user.setRole("USER");
 
         return userRepository.save(user);
     }
 
-    // Вход пользователя
+    /**
+     * Вход пользователя
+     */
     public String login(String email, String password) {
         User user = userRepository.findByEmail(email);
 
@@ -46,7 +54,6 @@ public class AuthService {
             return null;
         }
 
-        // В реальном проекте нужно проверять хэш пароля!
         if (!password.equals(user.getPassword())) {
             return null;
         }

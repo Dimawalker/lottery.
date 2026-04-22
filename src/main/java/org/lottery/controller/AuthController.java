@@ -9,6 +9,13 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+/**
+ * Контроллер для аутентификации пользователей
+ * Эндпоинты:
+ * - POST /auth/register - регистрация
+ * - POST /auth/login    - вход
+ * - GET  /auth/verify   - проверка токена
+ */
 public class AuthController implements HttpHandler {
 
     private final AuthService authService;
@@ -22,6 +29,7 @@ public class AuthController implements HttpHandler {
         String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod();
 
+        // Маршрутизация запросов
         if (method.equals("POST") && path.equals("/auth/register")) {
             handleRegister(exchange);
         } else if (method.equals("POST") && path.equals("/auth/login")) {
@@ -29,33 +37,38 @@ public class AuthController implements HttpHandler {
         } else if (method.equals("GET") && path.equals("/auth/verify")) {
             handleVerify(exchange);
         } else {
+            // Не найденный эндпоинт
             exchange.sendResponseHeaders(404, -1);
         }
     }
 
+
+
     /**
      * POST /auth/register - регистрация нового пользователя
-     * Тело: {"email": "user@example.com", "password": "123456"}
+     * Тело запроса: {"email": "user@example.com", "password": "123456"}
+     * Ответ: {"token": "uuid-токен"}
      */
     private void handleRegister(HttpExchange exchange) throws IOException {
-        // Парсинг тела запроса
+        // 1. Читаем тело запроса
         String body = readRequestBody(exchange);
         String email = extractJsonValue(body, "email");
         String password = extractJsonValue(body, "password");
 
+        // 2. Валидация
         if (email == null || password == null || email.isEmpty() || password.isEmpty()) {
             sendResponse(exchange, 400, "{\"error\": \"Email и пароль обязательны\"}");
             return;
         }
 
-        // Проверка, существует ли пользователь
+        // 3. Проверка, существует ли пользователь
         User existingUser = authService.findByEmail(email);
         if (existingUser != null) {
             sendResponse(exchange, 409, "{\"error\": \"Пользователь с таким email уже существует\"}");
             return;
         }
 
-        // Создание нового пользователя
+        // 4. Создание нового пользователя
         String token = UUID.randomUUID().toString();
         User newUser = authService.register(email, password, token);
 
@@ -64,24 +77,29 @@ public class AuthController implements HttpHandler {
             return;
         }
 
+        // 5. Успешный ответ
         sendResponse(exchange, 201, String.format("{\"token\": \"%s\"}", token));
     }
 
+
     /**
      * POST /auth/login - вход пользователя
-     * Тело: {"email": "user@example.com", "password": "123456"}
+     * Тело запроса: {"email": "user@example.com", "password": "123456"}
+     * Ответ: {"token": "новый-токен"}
      */
     private void handleLogin(HttpExchange exchange) throws IOException {
+        // 1. Читаем тело запроса
         String body = readRequestBody(exchange);
         String email = extractJsonValue(body, "email");
         String password = extractJsonValue(body, "password");
 
+        // 2. Валидация
         if (email == null || password == null || email.isEmpty() || password.isEmpty()) {
             sendResponse(exchange, 400, "{\"error\": \"Email и пароль обязательны\"}");
             return;
         }
 
-        // Аутентификация
+        // 3. Аутентификация
         String token = authService.login(email, password);
 
         if (token == null) {
@@ -89,14 +107,19 @@ public class AuthController implements HttpHandler {
             return;
         }
 
+        // 4. Успешный ответ
         sendResponse(exchange, 200, String.format("{\"token\": \"%s\"}", token));
     }
+
+
 
     /**
      * GET /auth/verify - проверка токена
      * Заголовок: Authorization: Bearer <token>
+     * Ответ: {"userId": 1, "email": "user@example.com", "role": "USER"}
      */
     private void handleVerify(HttpExchange exchange) throws IOException {
+        // 1. Извлекаем токен из заголовка Authorization
         String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
         String token = null;
 
@@ -104,11 +127,13 @@ public class AuthController implements HttpHandler {
             token = authHeader.substring(7);
         }
 
+        // 2. Проверка наличия токена
         if (token == null || token.isEmpty()) {
             sendResponse(exchange, 401, "{\"error\": \"Токен не предоставлен\"}");
             return;
         }
 
+        // 3. Проверка валидности токена
         User user = authService.authenticate(token);
 
         if (user == null) {
@@ -116,13 +141,20 @@ public class AuthController implements HttpHandler {
             return;
         }
 
+        // 4. Успешный ответ с данными пользователя
         sendResponse(exchange, 200, String.format(
                 "{\"userId\": %d, \"email\": \"%s\", \"role\": \"%s\"}",
-                user.getId(), user.getEmail(), user.getRole()
+                user.getId(),
+                user.getEmail(),
+                user.getRole()
         ));
     }
 
-    // Вспомогательные методы
+
+
+    /**
+     * Читает тело HTTP запроса
+     */
     private String readRequestBody(HttpExchange exchange) throws IOException {
         InputStreamReader isr = new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8);
         BufferedReader br = new BufferedReader(isr);
@@ -133,6 +165,7 @@ public class AuthController implements HttpHandler {
         }
         return body.toString();
     }
+
 
     private String extractJsonValue(String json, String key) {
         String searchKey = "\"" + key + "\"";
@@ -151,6 +184,9 @@ public class AuthController implements HttpHandler {
         return json.substring(startQuote + 1, endQuote);
     }
 
+    /**
+     * Отправляет JSON ответ клиенту
+     */
     private void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(statusCode, response.getBytes().length);

@@ -4,8 +4,6 @@ import org.lottery.config.DatabaseConfig;
 import org.lottery.model.User;
 
 import java.sql.*;
-import java.time.LocalDateTime;
-import java.util.UUID;
 
 public class UserRepositoryImpl implements UserRepository {
 
@@ -62,9 +60,11 @@ public class UserRepositoryImpl implements UserRepository {
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, user.getEmail());
-            stmt.setString(2, user.getEmail().split("@")[0]); // username из email
+            // Генерируем username из email (до @)
+            String username = user.getEmail().split("@")[0];
+            stmt.setString(2, username);
             stmt.setString(3, user.getPassword());
-            stmt.setString(4, "USER");
+            stmt.setString(4, user.getRole());
             stmt.setString(5, user.getToken());
 
             ResultSet rs = stmt.executeQuery();
