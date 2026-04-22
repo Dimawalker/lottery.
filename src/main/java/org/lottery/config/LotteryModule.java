@@ -1,5 +1,6 @@
 package org.lottery.config;
 
+import org.lottery.controller.AuthController;
 import org.lottery.controller.DrawController;
 import org.lottery.controller.TicketController;
 import org.lottery.model.repository.*;
@@ -11,6 +12,7 @@ public class LotteryModule {
 
     private final DrawController drawController;
     private final TicketController ticketController;
+    private final AuthController authController;
 
     public LotteryModule(DatabaseConfig dbConfig) {
         // Репозитории
@@ -26,13 +28,10 @@ public class LotteryModule {
         // Контроллеры
         this.drawController = new DrawController(drawService);
         this.ticketController = new TicketController(authService, drawService, ticketService);
+        this.authController = new AuthController(authService);
     }
 
-    public DrawController getDrawController() {
-        return drawController;
-    }
-
-    public TicketController getTicketController() {
-        return ticketController;
-    }
+    public DrawController getDrawController() { return drawController; }
+    public TicketController getTicketController() { return ticketController; }
+    public AuthController getAuthController() { return authController; }
 }
